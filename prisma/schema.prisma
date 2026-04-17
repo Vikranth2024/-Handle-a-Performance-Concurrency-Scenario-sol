@@ -1,0 +1,61 @@
+// prisma/schema.prisma
+// QuickSeat — Flash Sale Seat Booking
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  name      String
+  email     String    @unique
+  createdAt DateTime  @default(now())
+
+  bookings  Booking[]
+}
+
+model Show {
+  id        Int       @id @default(autoincrement())
+  name      String
+  venue     String
+  date      DateTime
+  createdAt DateTime  @default(now())
+
+  seats     Seat[]
+  bookings  Booking[]
+}
+
+model Seat {
+  id        Int       @id @default(autoincrement())
+  number    String
+  showId    Int
+  show      Show      @relation(fields: [showId], references: [id])
+
+  bookings  Booking[]
+}
+
+model Booking {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  seatId    Int
+  showId    Int
+
+  user      User     @relation(fields: [userId], references: [id])
+  seat      Seat     @relation(fields: [seatId], references: [id])
+  show      Show     @relation(fields: [showId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  // ✅ FIX — DEFENSE LAYER 2: The Database Vault
+  // This constraint makes it physically impossible for two rows
+  // with the same (seatId, showId) combination to exist.
+  // When a concurrent insert races for the same seat, PostgreSQL
+  // rejects it with a unique violation — Prisma surfaces this as P2002.
+  // No amount of concurrent application code can bypass this guarantee.
+  @@unique([seatId, showId])
+}
